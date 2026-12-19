@@ -1,34 +1,18 @@
-# If you prefer the allow list template instead of the deny list, see community template:
-# https://github.com/github/gitignore/blob/main/community/Golang/Go.AllowList.gitignore
-#
-# Binaries for programs and plugins
-*.exe
-*.exe~
-*.dll
-*.so
-*.dylib
+# 编译产物（非 Windows 主机；Windows 的 cumtb-search.exe 作为预编译技能资源保留提交）
+cumtb-search
 
-# Test binary, built with `go test -c`
-*.test
+# 运行期产物
+downloads/
+*.csv
+*.log
+tmp/
+_tmp/
 
-# Code coverage profiles and other test artifacts
-*.out
-coverage.html
-coverage.txt
-coverage.xml
-*.coverprofile
-profile.cov
+# 浏览器 profile（含 VPN 登录态，切勿提交）
+.cumtb-search-profile/
+cumtb-search-profile/
+*.profile/
 
-# Dependency directories (remove the comment below to include it)
-# vendor/
-
-# Go workspace file
-go.work
-go.work.sum
-
-# env file
-.env
-
-# Editor/IDE
-# .idea/
-# .vscode/
+# 编辑器
+.vscode/
+.idea/
