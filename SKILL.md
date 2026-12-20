@@ -10,7 +10,8 @@ description: "在中国矿业大学(北京)校园网 VPN 环境下检索万方/�
 ## 关键约束（务必先读）
 
 - **工具不代填账号密码、不绕过验证码**。VPN 登录、知网滑块验证必须由用户在浏览器里手动完成。
-- 因此涉及登录/验证时，流程应是：先把浏览器准备好并让用户登录/验证 → 用户确认后再运行命令。
+- **登录方式（直接用这个，别搞复杂）**：直接运行工具即可，它会**自动弹出一个 Chrome 窗口**；提示用户在该窗口里**登录一次校园网 VPN**（https://vpn.cumtb.edu.cn/portal/#!/service ），工具会等待登录完成后自动继续。**不需要事先手动启动带调试端口的浏览器，也不要依赖 profile 持久登录目录。**
+- **⏳ 这是一个长耗时工具（long-running tool）**：启动浏览器、等待用户手动登录（最长约 3 分钟）、翻页检索、抓摘要、逐篇下载 PDF，整条命令可能耗时**几十秒到数分钟**。Agent 调用时请**把该命令的工具超时放宽（建议 ≥ 5 分钟）或放到后台运行**，**不要因为首屏暂时没有输出、或到达默认短超时就把命令判定为失败、更不要中途 kill**——等待用户登录和抓取过程静默是正常的。
 - 检索结果来自真实网页，依赖网页结构；改版后需用 `-inspect` 诊断。
 
 ## 工具位置与获取
@@ -29,67 +30,58 @@ go build -o cumtb-search.exe .
 
 ## 使用流程
 
-### 第 1 步：准备一个已登录 VPN 的浏览器（推荐方式 A）
+### 第 1 步：直接运行，让用户在弹出的浏览器里登录 VPN
 
-若已有带调试端口的浏览器在跑（`http://127.0.0.1:9222` 可访问），跳过启动，直接确认登录态。
+**不要**提前用命令行启动带调试端口的浏览器，也**不要**依赖 profile 持久登录目录。直接运行工具：它会启动并**弹出一个 Chrome 窗口**，若检测到未登录 VPN 就停下来，提示用户在窗口里**登录一次校园网 VPN**（https://vpn.cumtb.edu.cn/portal/#!/service ）。工具会**自动等待**（最长约 3 分钟），登录成功后继续检索。
 
-否则用调试端口启动 Chrome，并请用户在弹出的窗口里**登录一次 VPN**（https://vpn.cumtb.edu.cn/portal/#!/service ）：
-
-```bash
-"C:\Program Files\Google\Chrome\Application\chrome.exe" --remote-debugging-port=9222 --user-data-dir="%TEMP%\cumtb-cdp-profile"
-```
-
-检查是否就绪：
-
-```bash
-curl -s http://127.0.0.1:9222/json/version
-```
-
-> 若用户不方便单独开浏览器，可省略 `-cdp` 直接运行工具（方式 B），工具会自己弹窗并提示登录一次；但每次会话过期都要重登。
+> 知网若弹出"向右滑动"安全验证，同样由用户在该窗口里手动滑一次，工具不会自动绕过。
+> 首次登录后，同一浏览器实例内后续检索可直接复用会话，无需重复登录。
 
 ### 第 2 步：运行检索
 
-统一前缀（在仓库/技能目录下执行，或对 `cumtb-search.exe` 写绝对路径）：
+在仓库/技能目录下执行（或对 `cumtb-search.exe` 写绝对路径）。直接运行，工具会弹浏览器让你登录：
 
 ```bash
 cd cumtb-search            # 仓库目录，或已安装的 ~/.codex/skills/cumtb-search 等技能目录
-./cumtb-search.exe -cdp http://127.0.0.1:9222 <其他参数>
+./cumtb-search.exe <其他参数>
 ```
 
-常用示例：
+> ⏳ 长耗时命令：agent 调用请给足工具超时（≥5 分钟）或后台运行，别中途打断用户登录。
+
+常用示例（均**不带 `-cdp`**，首次会弹浏览器要求登录一次 VPN）：
 
 ```bash
 # 万方论文 → CSV
-cumtb-search.exe -cdp http://127.0.0.1:9222 -site wanfang -type paper -kw "人工智能" -out wanfang_paper.csv
+cumtb-search.exe -site wanfang -type paper -kw "人工智能" -out wanfang_paper.csv
 
 # 万方专利 → JSON
-cumtb-search.exe -cdp http://127.0.0.1:9222 -site wanfang -type patent -kw "人工智能" -out wanfang_patent.json
+cumtb-search.exe -site wanfang -type patent -kw "人工智能" -out wanfang_patent.json
 
 # 知网论文，抓 3 页
-cumtb-search.exe -cdp http://127.0.0.1:9222 -site cnki -type paper -kw "深度学习" -pages 3 -out cnki.csv
+cumtb-search.exe -site cnki -type paper -kw "深度学习" -pages 3 -out cnki.csv
 
 # 直接打印到终端（不写文件）
-cumtb-search.exe -cdp http://127.0.0.1:9222 -site wanfang -type paper -kw "碳中和"
+cumtb-search.exe -site wanfang -type paper -kw "碳中和"
 
 # 知网论文 + 下载 PDF（前 5 篇，指定目录）
-cumtb-search.exe -cdp http://127.0.0.1:9222 -site cnki -type paper -kw "机器学习" \
+cumtb-search.exe -site cnki -type paper -kw "机器学习" \
   -download -downloadlimit 5 -downloaddir "D:\论文PDF" -out result.csv
 
 # 知网按作者检索
-cumtb-search.exe -cdp http://127.0.0.1:9222 -site cnki -type paper -field 作者 -kw "邱志伟" -out by_author.csv
+cumtb-search.exe -site cnki -type paper -field 作者 -kw "邱志伟" -out by_author.csv
 
 # 知网限定文献来源（某刊）
-cumtb-search.exe -cdp http://127.0.0.1:9222 -site cnki -type paper -field 文献来源 -kw "计算机学报" -out in_journal.csv
+cumtb-search.exe -site cnki -type paper -field 文献来源 -kw "计算机学报" -out in_journal.csv
 
 # 知网只看北大核心 + 下载前 5 篇
-cumtb-search.exe -cdp http://127.0.0.1:9222 -site cnki -type paper -kw "采矿" \
+cumtb-search.exe -site cnki -type paper -kw "采矿" \
   -core "北大核心" -download -downloadlimit 5 -out core_only.csv
 
 # 抓摘要（知网逐条开详情页；万方直接从结果页解析）
-cumtb-search.exe -cdp http://127.0.0.1:9222 -site cnki -type paper -kw "深度学习" -abstract -abstractlimit 10 -out with_abs.csv
+cumtb-search.exe -site cnki -type paper -kw "深度学习" -abstract -abstractlimit 10 -out with_abs.csv
 
 # 万方论文抓摘要（不额外开页）
-cumtb-search.exe -cdp http://127.0.0.1:9222 -site wanfang -type paper -kw "碳中和" -abstract -out wf_abs.csv
+cumtb-search.exe -site wanfang -type paper -kw "碳中和" -abstract -out wf_abs.csv
 ```
 
 ### 第 3 步：确认结果
@@ -113,8 +105,8 @@ cumtb-search.exe -cdp http://127.0.0.1:9222 -site wanfang -type paper -kw "碳�
 | `-pages` | 抓取页数 | `1` |
 | `-out` | 输出文件路径；留空打印到终端 | - |
 | `-format` | `csv`/`json`（`-out` 带扩展名时自动识别） | `csv` |
-| `-cdp` | 已登录浏览器的 CDP 地址，如 `http://127.0.0.1:9222` | - |
-| `-profile` | 自建浏览器时的用户数据目录 | `~/.cumtb-search-profile` |
+| `-cdp` | （可选·进阶）复用你已手动开好并登录的调试浏览器地址，如 `http://127.0.0.1:9222`。默认**不用**，直接运行让它弹窗登录即可 | - |
+| `-profile` | （可选）自建浏览器的内部数据目录，仅用于改保存位置；**不作为登录方式**，正常无需设置 | `~/.cumtb-search-profile` |
 | `-bin` | 浏览器可执行文件；留空自动探测系统 Chrome/Edge | - |
 | `-headless` | 无头模式（首次登录时勿用） | `false` |
 | `-download` | 下载结果 PDF 全文（仅知网论文支持） | `false` |
